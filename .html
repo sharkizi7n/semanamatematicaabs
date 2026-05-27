@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HACKERMIND - JOGO PRINCIPAL</title>
+
+    <style>
+        :root {
+            --neon-verde: #00ff66;
+            --neon-sombra: rgba(0, 255, 102, 0.5);
+            --fundo-escuro: #0a0a0c;
+            --cinza-painel: #141419;
+        }
+
+        body {
+            background-color: var(--fundo-escuro);
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        body.scanlines::before {
+            content: "";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background:
+                linear-gradient(rgba(18,16,16,0) 50%, rgba(0,0,0,0.25) 50%),
+                linear-gradient(90deg,
+                rgba(255,0,0,0.06),
+                rgba(0,255,0,0.02),
+                rgba(0,255,0,0.06));
+            z-index: 2;
+            background-size: 100% 2px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .container {
+            background: var(--cinza-painel);
+            border: 2px solid var(--neon-verde);
+            box-shadow: 0 0 20px var(--neon-sombra);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+            z-index: 3;
+            box-sizing: border-box;
+        }
+
+        h1 {
+            color: var(--neon-verde);
+            text-shadow: 0 0 10px var(--neon-verde);
+            margin: 5px 0;
+            font-size: 1.8rem;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+            font-size: 1rem;
+            color: #888;
+        }
+
+        #score,
+        #level,
+        #tentativas {
+            color: var(--neon-verde);
+            font-weight: bold;
+        }
+
+        .progress-container {
+            width: 100%;
+            background-color: #222;
+            height: 12px;
+            border-radius: 10px;
+            margin-bottom: 5px;
+            border: 1px solid var(--neon-verde);
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 100%;
+            background-color: var(--neon-verde);
+            box-shadow: 0 0 10px var(--neon-verde);
+            transition: width 0.1s linear;
+        }
+
+        .display-enigma {
+            background-color: #000;
+            border: 1px dashed var(--neon-verde);
+            padding: 12px;
+            font-size: 1.5rem;
+            letter-spacing: 3px;
+            margin-bottom: 15px;
+        }
+
+        .teclado {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            max-width: 280px;
+            margin: 0 auto 10px auto;
+        }
+
+        .btn {
+            background: #000;
+            color: var(--neon-verde);
+            border: 1px solid var(--neon-verde);
+            font-size: 1.2rem;
+            padding: 12px;
+            cursor: pointer;
+            border-radius: 5px;
+        }
+
+        .btn-clear {
+            background: #300;
+            border-color: #ff3333;
+            color: #ff3333;
+        }
+
+        .btn-confirm {
+            grid-column: span 2;
+            background: #003311;
+            color: var(--neon-verde);
+            font-weight: bold;
+        }
+
+        .tela-branca-sucesso {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050508;
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        .imagem-sistema {
+            max-width: 95vw;
+            max-height: 95vh;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+            border: 2px solid #00aa33;
+            box-shadow: 0 0 25px rgba(0,170,51,0.4);
+            border-radius: 8px;
+        }
+
+        #feedback {
+            font-size: 1.1rem;
+            height: 25px;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+    </style>
+</head>
+
+<body class="scanlines">
+
+    <div class="container" id="jogo-container">
+
+        <h1>SISTEMA HACKER</h1>
+
+        <div class="status-bar">
+            <div>FASE: <span id="level">1/5</span></div>
+            <div>ERROS: <span id="tentativas">0/3</span></div>
+            <div>SCORE: <span id="score">0</span></div>
+        </div>
+
+        <div class="progress-container">
+            <div id="tempo-barra" class="progress-bar"></div>
+        </div>
+
+        <div class="display-enigma" id="sequencia">
+            Gerando...
+        </div>
+
+        <div style="font-size:1.2rem; margin-bottom:12px; color:var(--neon-verde);">
+            INPUT:
+            <span id="input-jogador" style="text-decoration: underline;">_</span>
+        </div>
+
+        <div class="teclado">
+            <button class="btn" onclick="addNumero('1')">1</button>
+            <button class="btn" onclick="addNumero('2')">2</button>
+            <button class="btn" onclick="addNumero('3')">3</button>
+
+            <button class="btn" onclick="addNumero('4')">4</button>
+            <button class="btn" onclick="addNumero('5')">5</button>
+            <button class="btn" onclick="addNumero('6')">6</button>
+
+            <button class="btn" onclick="addNumero('7')">7</button>
+            <button class="btn" onclick="addNumero('8')">8</button>
+            <button class="btn" onclick="addNumero('9')">9</button>
+
+            <button class="btn btn-clear" onclick="limpar()">APAGAR</button>
+            <button class="btn" onclick="addNumero('0')">0</button>
+
+            <button class="btn btn-confirm" onclick="confirmarResposta()">
+                CONFIRMAR
+            </button>
+        </div>
+
+        <div id="feedback"></div>
+
+    </div>
+
+    <div class="tela-branca-sucesso" id="tela-sucesso">
+        <img
+            id="imagem-final"
+            src="https://i.ibb.co/dw7dCFpF/file-00000000230471f5b560881d15ee2448.png"
+            class="imagem-sistema"
+            alt="Sistema Hackeado">
+    </div>
+
+    <script>
+
+        let faseAtual = 1;
+        let score = 0;
+        let errosCometidos = 0;
+
+        let inputAtual = "";
+        let respostaCorreta = "";
+
+        let tempoMaximo = 30;
+        let tempoRestante = 30;
+
+        let temporizadorIntervalo;
+        let audioCtx = null;
+
+        const imagemDois = new Image();
+
+        imagemDois.src =
+            "https://i.ibb.co/fYSskJ6q/file-000000006fa4720ea83b546e9a4ef019.png";
+
+        const bancoSequencias = {
+
+            fase1: [
+                { txt: "1, 3, 5, 7, <span>?</span>", res: "9" },
+                { txt: "11, 13, 15, 17, <span>?</span>", res: "19" },
+                { txt: "23, 25, 27, 29, <span>?</span>", res: "31" },
+                { txt: "5, 7, 9, 11, <span>?</span>", res: "13" }
+            ],
+
+            fase2: [
+                { txt: "2, 4, 8, 16, <span>?</span>", res: "32" },
+                { txt: "3, 6, 12, 24, <span>?</span>", res: "48" },
+                { txt: "5, 10, 20, 40, <span>?</span>", res: "80" },
+                { txt: "4, 8, 16, 32, <span>?</span>", res: "64" }
+            ],
+
+            fase3: [
+                { txt: "1, 2, 3, 5, <span>?</span>", res: "8" },
+                { txt: "3, 5, 8, 13, <span>?</span>", res: "21" },
+                { txt: "2, 4, 6, 10, <span>?</span>", res: "16" },
+                { txt: "5, 6, 11, 17, <span>?</span>", res: "28" }
+            ],
+
+            fase4: [
+                { txt: "4, 9, 16, 25, <span>?</span>", res: "36" },
+                { txt: "16, 25, 36, 49, <span>?</span>", res: "64" },
+                { txt: "9, 16, 25, 36, <span>?</span>", res: "49" },
+                { txt: "36, 49, 64, 81, <span>?</span>", res: "100" }
+            ],
+
+            fase5: [
+                { txt: "2, 3, 5, 7, <span>?</span>", res: "11" },
+                { txt: "11, 13, 17, 19, <span>?</span>", res: "23" },
+                { txt: "23, 29, 31, 37, <span>?</span>", res: "41" },
+                { txt: "7, 11, 13, 17, <span>?</span>", res: "19" }
+            ]
+        };
+
+        function iniciarAudio() {
+            if (!audioCtx) {
+                audioCtx =
+                    new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function somErro() {
+
+            if (!audioCtx) return;
+
+            let t = audioCtx.currentTime;
+
+            let osc = audioCtx.createOscillator();
+            let g = audioCtx.createGain();
+
+            osc.type = "sawtooth";
+
+            osc.frequency.setValueAtTime(120, t);
+
+            g.gain.setValueAtTime(0.15, t);
+            g.gain.linearRampToValueAtTime(0.001, t + 0.4);
+
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+
+            osc.start(t);
+            osc.stop(t + 0.4);
+        }
+
+        function somVitoriaArrebatador() {
+
+            if (!audioCtx) return;
+
+            let t = audioCtx.currentTime;
+
+            let notas = [
+                261.63,
+                329.63,
+                392.00,
+                523.25,
+                659.25,
+                783.99,
+                1046.50
+            ];
+
+            notas.forEach((f, i) => {
+
+                let osc = audioCtx.createOscillator();
+                let g = audioCtx.createGain();
+
+                osc.type = "triangle";
+
+                osc.frequency.setValueAtTime(f, t + (i * 0.08));
+
+                g.gain.setValueAtTime(0.1, t + (i * 0.08));
+
+                g.gain.exponentialRampToValueAtTime(
+                    0.001,
+                    t + (i * 0.08) + 0.4
+                );
+
+                osc.connect(g);
+                g.connect(audioCtx.destination);
+
+                osc.start(t + (i * 0.08));
+                osc.stop(t + (i * 0.08) + 0.4);
+            });
+        }
+
+        function gerarSequencia() {
+
+            let listaOriginal;
+
+            if (faseAtual === 1) {
+                listaOriginal = bancoSequencias.fase1;
+            }
+
+            else if (faseAtual === 2) {
+                listaOriginal = bancoSequencias.fase2;
+            }
+
+            else if (faseAtual === 3) {
+                listaOriginal = bancoSequencias.fase3;
+            }
+
+            else if (faseAtual === 4) {
+                listaOriginal = bancoSequencias.fase4;
+            }
+
+            else {
+                listaOriginal = bancoSequencias.fase5;
+            }
+
+            let escolha =
+                listaOriginal[Math.floor(Math.random() * listaOriginal.length)];
+
+            document.getElementById("sequencia").innerHTML = escolha.txt;
+
+            respostaCorreta = escolha.res;
+        }
+
+        function iniciarCronometro() {
+
+            clearInterval(temporizadorIntervalo);
+
+            tempoRestante = tempoMaximo;
+
+            document.getElementById("tempo-barra").style.width = "100%";
+
+            let passosTotais = tempoMaximo * 10;
+            let passoAtual = passosTotais;
+
+            temporizadorIntervalo = setInterval(() => {
+
+                passoAtual--;
+
+                let porcentagem =
+                    (passoAtual / passosTotais) * 100;
+
+                document.getElementById("tempo-barra")
+                    .style.width = porcentagem + "%";
+
+                tempoRestante = passoAtual / 10;
+
+                if (passoAtual <= 0) {
+
+                    clearInterval(temporizadorIntervalo);
+
+                    processarErro();
+                }
+
+            }, 100);
+        }
+
+        function carregarFase() {
+
+            if (faseAtual > 5) {
+
+                completarJogo();
+
+                return;
+            }
+
+            document.getElementById("level")
+                .innerText = `${faseAtual}/5`;
+
+            gerarSequencia();
+
+            limpar();
+
+            iniciarCronometro();
+        }
+
+        function addNumero(num) {
+
+            iniciarAudio();
+
+            if (inputAtual.length < 4) {
+
+                inputAtual += num;
+
+                document.getElementById("input-jogador")
+                    .innerText = inputAtual;
+            }
+        }
+
+        function limpar() {
+
+            inputAtual = "";
+
+            document.getElementById("input-jogador")
+                .innerText = "_";
+
+            document.getElementById("feedback")
+                .innerText = "";
+        }
+
+        function confirmarResposta() {
+
+            if (inputAtual === "") return;
+
+            if (inputAtual === respostaCorreta) {
+
+                clearInterval(temporizadorIntervalo);
+
+                score += Math.floor(tempoRestante * 15) + 300;
+
+                document.getElementById("score")
+                    .innerText = score;
+
+                faseAtual++;
+
+                document.getElementById("feedback")
+                    .innerText = "ACESSO PERMITIDO! ✔️";
+
+                document.getElementById("feedback")
+                    .style.color = "var(--neon-verde)";
+
+                setTimeout(carregarFase, 1000);
+
+            } else {
+
+                processarErro();
+            }
+        }
+
+        function processarErro() {
+
+            somErro();
+
+            errosCometidos++;
+
+            document.getElementById("tentativas")
+                .innerText = `${errosCometidos}/3`;
+
+            document.getElementById("feedback")
+                .innerText = "CÓDIGO INCORRETO ✖️";
+
+            document.getElementById("feedback")
+                .style.color = "#ff3333";
+
+            if (errosCometidos >= 3) {
+
+                clearInterval(temporizadorIntervalo);
+
+                document.getElementById("feedback")
+                    .innerText = "SISTEMA BLOQUEADO! REINICIANDO...";
+
+                setTimeout(() => {
+
+                    faseAtual = 1;
+                    score = 0;
+                    errosCometidos = 0;
+
+                    document.getElementById("score")
+                        .innerText = "0";
+
+                    document.getElementById("tentativas")
+                        .innerText = "0/3";
+
+                    carregarFase();
+
+                }, 2000);
+
+            } else {
+
+                setTimeout(limpar, 800);
+            }
+        }
+
+        function completarJogo() {
+
+            clearInterval(temporizadorIntervalo);
+
+            document.body.classList.remove("scanlines");
+
+            document.getElementById("jogo-container")
+                .style.display = "none";
+
+            document.getElementById("tela-sucesso")
+                .style.display = "flex";
+
+            somVitoriaArrebatador();
+
+            setTimeout(() => {
+
+                document.getElementById("imagem-final")
+                    .src = imagemDois.src;
+
+            }, 1000);
+        }
+
+        window.onload = carregarFase;
+
+    </script>
+
+</body>
+</html>
+```
